@@ -1,0 +1,10 @@
+.git
+.agents
+.claude
+skills-lock.json
+**/node_modules
+**/dist
+**/*.md
+Dockerfile
+.dockerignore
+railway.json
