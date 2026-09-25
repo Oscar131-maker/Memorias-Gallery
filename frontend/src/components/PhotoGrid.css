@@ -1,0 +1,85 @@
+/* Mosaico tipo hoja de contactos: columnas CSS para que las fotos varíen de
+   tamaño en vez de un grid uniforme y rígido. En producción, cada <img>
+   usará loading="lazy" y srcset con la variante "thumbnail". */
+
+.photo-grid {
+  column-count: 2;
+  column-gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .photo-grid {
+    column-count: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .photo-grid {
+    column-count: 4;
+  }
+}
+
+.photo-grid__tile {
+  position: relative;
+  margin: 0 0 var(--space-2);
+  break-inside: avoid;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-border);
+  border: var(--border-subtle);
+}
+
+.photo-grid__open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.photo-grid__image {
+  transition: transform 0.4s ease;
+}
+
+.photo-grid__tile:hover .photo-grid__image {
+  transform: scale(1.03);
+}
+
+.photo-grid__favorite {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  border: var(--border-subtle);
+  background: var(--color-white);
+  color: var(--color-black);
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.photo-grid__favorite:hover {
+  border-color: var(--color-violet);
+}
+
+.photo-grid__favorite.is-active {
+  color: var(--color-violet);
+  border-color: var(--color-violet);
+  background: var(--color-violet-light);
+}
+
+.photo-grid__empty {
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+  color: var(--color-caption);
+}
+
+.photo-grid__empty .eyebrow {
+  display: block;
+  margin-bottom: var(--space-1);
+}

@@ -1,0 +1,124 @@
+.dropzone {
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4) var(--space-2);
+  text-align: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+  margin-bottom: var(--space-3);
+  background: var(--color-white);
+}
+
+.dropzone.is-dragging {
+  border-color: var(--color-violet);
+  background: var(--color-violet-light);
+}
+
+.dropzone__title {
+  font-size: 1.1rem;
+  font-weight: bold;
+  margin: 0 0 4px;
+}
+
+.dropzone__hint {
+  color: var(--color-caption);
+  font-size: 0.84rem;
+  margin: 0 0 var(--space-2);
+}
+
+.dropzone__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.dropzone__pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-2);
+  margin-bottom: var(--space-3);
+  background: var(--color-white);
+}
+
+.dropzone__category {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dropzone__category select {
+  background: var(--color-white);
+  border: var(--border-subtle);
+  color: var(--color-black);
+  border-radius: var(--radius-input);
+  padding: 8px 10px;
+}
+
+.dropzone__actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.admin-photos__heading {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-caption);
+  font-weight: 400;
+  margin: 0 0 var(--space-2);
+}
+
+.admin-photos__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-photo-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-1);
+  background: var(--color-white);
+}
+
+.admin-photo-tile__image {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.admin-photo-tile select {
+  background: var(--color-off-white);
+  border: var(--border-subtle);
+  color: var(--color-black);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+}
+
+.admin-photo-tile__delete {
+  background: none;
+  border: var(--border-subtle);
+  color: var(--color-error);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.admin-photo-tile__delete:hover {
+  border-color: var(--color-error);
+}

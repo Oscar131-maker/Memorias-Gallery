@@ -1,0 +1,36 @@
+.gallery-link-box {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+  background: var(--color-white);
+}
+
+.gallery-link-box__url {
+  font-size: 0.9rem;
+  color: var(--color-violet);
+  margin: 6px 0 0;
+  word-break: break-all;
+}
+
+.gallery-link-box__hint {
+  font-size: 13px;
+  color: var(--color-caption);
+  margin: 6px 0 0;
+}
+
+.gallery-link-box__actions {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.gallery-link-box__actions span[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
