@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Heart, Download, Share2, X, ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import './Lightbox.css';
 import type { Photo } from '../data/mockGallery';
 import PlaceholderPhoto from './PlaceholderPhoto';
@@ -33,6 +34,17 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
     return () => clearTimeout(t);
   }, [avisoDescarga]);
 
+  const descargar = () => {
+    if (!descargasHabilitadas) return;
+    setAvisoDescarga(true);
+  };
+
+  const compartir = () => {
+    if (navigator.share) {
+      navigator.share({ title: 'Memorias' }).catch(() => {});
+    }
+  };
+
   return (
     <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Foto ${indice + 1} de ${fotos.length}`}>
       <div className="lightbox__backdrop" onClick={onCerrar} />
@@ -42,9 +54,33 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
           <span className="lightbox__counter">
             {String(indice + 1).padStart(2, '0')} / {String(fotos.length).padStart(2, '0')}
           </span>
-          <button type="button" className="lightbox__close" onClick={onCerrar} aria-label="Cerrar visor">
-            Cerrar ✕
-          </button>
+          <div className="lightbox__header-actions">
+            <button
+              type="button"
+              className={`lightbox__icon-btn ${esFavorita(foto.id) ? 'is-active' : ''}`}
+              onClick={() => alternarFavorita(foto.id)}
+              aria-pressed={esFavorita(foto.id)}
+              aria-label={esFavorita(foto.id) ? 'Quitar de favoritas' : 'Marcar como favorita'}
+            >
+              <Heart size={16} fill={esFavorita(foto.id) ? 'currentColor' : 'none'} />
+            </button>
+            <button
+              type="button"
+              className="lightbox__icon-btn"
+              onClick={descargar}
+              disabled={!descargasHabilitadas}
+              aria-label="Descargar este archivo"
+              title={descargasHabilitadas ? 'Descargar' : 'Descargas deshabilitadas para esta galería'}
+            >
+              <Download size={16} />
+            </button>
+            <button type="button" className="lightbox__icon-btn" onClick={compartir} aria-label="Compartir este archivo">
+              <Share2 size={16} />
+            </button>
+            <button type="button" className="lightbox__icon-btn" onClick={onCerrar} aria-label="Cerrar visor">
+              <X size={16} />
+            </button>
+          </div>
         </header>
 
         <div className="lightbox__stage">
@@ -55,10 +91,25 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
             disabled={indice === 0}
             aria-label="Foto anterior"
           >
-            ‹
+            <ChevronLeft size={22} />
           </button>
 
-          <PlaceholderPhoto seed={foto.seed} tono={foto.tono} className="lightbox__image" />
+          <div className="lightbox__image-frame">
+            {foto.url ? (
+              foto.tipo === 'video' ? (
+                <video src={foto.url} className="lightbox__image" controls />
+              ) : (
+                <img src={foto.url} alt="" className="lightbox__image" />
+              )
+            ) : (
+              <PlaceholderPhoto seed={foto.seed} tono={foto.tono} className="lightbox__image" />
+            )}
+            {foto.tipo === 'video' && !foto.url && (
+              <span className="lightbox__play" aria-hidden="true">
+                <Play size={40} fill="currentColor" />
+              </span>
+            )}
+          </div>
 
           <button
             type="button"
@@ -67,29 +118,15 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
             disabled={indice === fotos.length - 1}
             aria-label="Foto siguiente"
           >
-            ›
+            <ChevronRight size={22} />
           </button>
         </div>
 
-        <div className="lightbox__actions">
-          <button
-            type="button"
-            className={`lightbox__favorite ${esFavorita(foto.id) ? 'is-active' : ''}`}
-            onClick={() => alternarFavorita(foto.id)}
-            aria-pressed={esFavorita(foto.id)}
-          >
-            ♥ {esFavorita(foto.id) ? 'En favoritas' : 'Marcar favorita'}
-          </button>
-
-          {descargasHabilitadas ? (
-            <button type="button" className="lightbox__download" onClick={() => setAvisoDescarga(true)}>
-              Descargar esta foto
-            </button>
-          ) : (
-            <span className="lightbox__download-off">Descargas deshabilitadas para esta galería</span>
-          )}
-          {avisoDescarga && <span className="lightbox__toast">Preparando descarga…</span>}
-        </div>
+        {avisoDescarga && (
+          <p className="lightbox__toast" role="status">
+            Preparando descarga…
+          </p>
+        )}
 
         <div className="filmstrip">
           <div className="filmstrip__track">
@@ -102,7 +139,15 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
                 aria-label={`Ir a foto ${i + 1}`}
                 aria-current={i === indice}
               >
-                <PlaceholderPhoto seed={f.seed} tono={f.tono} />
+                {f.url ? (
+                  f.tipo === 'video' ? (
+                    <video src={f.url} className="filmstrip__media" muted />
+                  ) : (
+                    <img src={f.url} alt="" className="filmstrip__media" />
+                  )
+                ) : (
+                  <PlaceholderPhoto seed={f.seed} tono={f.tono} />
+                )}
               </button>
             ))}
           </div>

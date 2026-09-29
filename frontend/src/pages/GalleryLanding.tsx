@@ -72,7 +72,11 @@ export default function GalleryLanding() {
 
   return (
     <div className="landing">
-      <PlaceholderPhoto seed={evento.portada.seed} tono={evento.portada.tono} className="landing__cover" />
+      {evento.portada.imagenUrl ? (
+        <img src={evento.portada.imagenUrl} alt="" className="landing__cover" />
+      ) : (
+        <PlaceholderPhoto seed={evento.portada.seed} tono={evento.portada.tono} className="landing__cover" />
+      )}
       <div className="landing__vignette" />
 
       <header className="landing__brand">

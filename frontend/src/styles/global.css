@@ -1,20 +1,30 @@
-/* Sistema de diseño: Helvetica Neue, superficie clara, acento violeta,
-   sin sombras -- contraste plano y bordes en vez de elevación. */
+/* Sistema de diseño Memorias: Poppins, superficie clara lavanda,
+   acento violeta #5A13AD / lila #CA7AF3 -- moderno, flat, minimalista. */
 
 :root {
-  /* Color */
-  --color-black: #1a1a1a; /* texto principal / superficie oscura */
-  --color-off-white: #f5f5f5; /* fondo / superficie clara */
+  /* Color de marca */
+  --color-black: #1c1c1c; /* texto principal */
+  --color-off-white: #faf8fc; /* fondo / superficie clara */
   --color-white: #ffffff; /* texto sobre oscuro / sobre violeta */
-  --color-violet: #7c4dff; /* acento / marca / acción primaria */
-  --color-violet-light: #d9c9ff; /* pressed / hover / disabled */
-  --color-border: #e0e0e0; /* contornos / divisores sutiles */
-  --color-caption: #6b6b6b; /* texto secundario (caption) */
-  --color-error: #b3261e; /* estados de error/peligro -- no forma parte de la
-    paleta de marca, se usa solo para mensajes de error y acciones destructivas */
+  --color-violet: #5a13ad; /* acento primario / marca / acción primaria */
+  --color-violet-light: #f3eefa; /* fondos suaves / iconos / hover sutil */
+  --color-lilac: #ca7af3; /* acento secundario / detalles / focus */
+  --color-border: #e9e3ef; /* contornos / divisores sutiles */
+  --color-caption: #6b6470; /* texto secundario (caption) */
+  --color-placeholder: #a79fb0; /* texto terciario / placeholders */
+  --color-error: #c4443a; /* estados de error/peligro/eliminar */
+  --color-error-tint: #fbeaea; /* fondo suave para acciones destructivas */
+  --color-success: #2e9e6a; /* estado publicada */
+  --color-warning: #d98a1f; /* estado borrador */
+
+  /* Superficie oscura (sidebar admin) */
+  --color-ink: #1e1024;
+  --color-ink-soft: #2a1533;
+  --color-ink-caption: #8a7e97;
+  --color-ink-border: #3a2547;
 
   /* Tipografía */
-  --font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-family: 'Poppins', system-ui, -apple-system, sans-serif;
 
   /* Grid / espaciado -- base 8px, unidad de separación 16px */
   --space-1: 8px;
@@ -24,9 +34,9 @@
   --space-6: 48px;
 
   /* Radios */
-  --radius-button: 8px;
-  --radius-input: 8px;
-  --radius-card: 12px;
+  --radius-button: 10px;
+  --radius-input: 10px;
+  --radius-card: 14px;
   --radius-pill: 999px;
 
   /* Bordes */
@@ -51,8 +61,8 @@ body {
   color: var(--color-black);
   font-family: var(--font-family);
   font-weight: 400;
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -64,18 +74,18 @@ body {
 h1,
 h2 {
   font-family: var(--font-family);
-  font-weight: bold;
+  font-weight: 600;
   margin: 0;
 }
 
 h1 {
-  font-size: 40px;
-  line-height: 1.1;
+  font-size: 30px;
+  line-height: 1.2;
 }
 
 h2 {
-  font-size: 32px;
-  line-height: 1.2;
+  font-size: 22px;
+  line-height: 1.25;
 }
 
 p {

@@ -39,6 +39,10 @@
 }
 
 .photo-grid__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
   transition: transform 0.4s ease;
 }
 
@@ -46,31 +50,65 @@
   transform: scale(1.03);
 }
 
-.photo-grid__favorite {
+.photo-grid__play {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-pill);
-  border: var(--border-subtle);
-  background: var(--color-white);
-  color: var(--color-black);
-  font-size: 0.95rem;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.2s ease, border-color 0.2s ease;
+  color: var(--color-white);
+  pointer-events: none;
 }
 
-.photo-grid__favorite:hover {
-  border-color: var(--color-violet);
+.photo-grid__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+  background: linear-gradient(to bottom, rgba(28, 16, 36, 0.4) 0%, transparent 35%, transparent 65%, rgba(28, 16, 36, 0.55) 100%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
 }
 
-.photo-grid__favorite.is-active {
+.photo-grid__tile:hover .photo-grid__overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.photo-grid__overlay-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.photo-grid__overlay-bottom {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.photo-grid__icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.photo-grid__icon-btn:hover {
   color: var(--color-violet);
-  border-color: var(--color-violet);
-  background: var(--color-violet-light);
+}
+
+.photo-grid__icon-btn.is-active {
+  color: var(--color-violet);
+  background: var(--color-white);
 }
 
 .photo-grid__empty {

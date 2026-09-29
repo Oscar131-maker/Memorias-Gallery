@@ -2,7 +2,8 @@ import { useId, useRef, useState, type DragEvent } from 'react';
 import './AdminPhotoManager.css';
 import PlaceholderPhoto from '../PlaceholderPhoto';
 import { useAdminData } from '../../context/AdminDataContext';
-import type { Category, Photo } from '../../data/mockGallery';
+import { archivoADataUrl, aspectoDeImagen } from '../../utils/archivo';
+import type { Category, Photo, TipoMedia } from '../../data/mockGallery';
 
 interface AdminPhotoManagerProps {
   eventId: string;
@@ -11,22 +12,18 @@ interface AdminPhotoManagerProps {
 }
 
 export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminPhotoManagerProps) {
-  const { simularSubidaFotos, asignarCategoriaFoto, eliminarFoto } = useAdminData();
+  const { subirFotos, asignarCategoriaFoto, eliminarFoto } = useAdminData();
   const [archivos, setArchivos] = useState<File[]>([]);
   const [categoriaDestino, setCategoriaDestino] = useState<string>('');
   const [arrastrando, setArrastrando] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
-  // Nota de implementación: en producción, cada archivo se sube directo al
-  // object storage vía una presigned URL (nunca a través del backend), y el
-  // procesamiento de thumbnail/medium/EXIF corre de forma asíncrona. Aquí
-  // solo simulamos el resultado: una foto placeholder por cada archivo.
-
   const agregarArchivos = (lista: FileList | null) => {
     if (!lista) return;
-    const imagenes = Array.from(lista).filter((f) => f.type.startsWith('image/'));
-    setArchivos((prev) => [...prev, ...imagenes]);
+    const media = Array.from(lista).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+    setArchivos((prev) => [...prev, ...media]);
   };
 
   const alSoltar = (e: DragEvent<HTMLDivElement>) => {
@@ -35,10 +32,23 @@ export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminP
     agregarArchivos(e.dataTransfer.files);
   };
 
-  const confirmarSubida = () => {
+  const confirmarSubida = async () => {
     if (archivos.length === 0) return;
-    simularSubidaFotos(eventId, categoriaDestino || null, archivos.length);
-    setArchivos([]);
+    setSubiendo(true);
+    try {
+      const preparados = await Promise.all(
+        archivos.map(async (file) => {
+          const tipo: TipoMedia = file.type.startsWith('video/') ? 'video' : 'foto';
+          const url = await archivoADataUrl(file);
+          const aspecto = tipo === 'foto' ? await aspectoDeImagen(url) : 16 / 9;
+          return { url, tipo, aspecto };
+        }),
+      );
+      subirFotos(eventId, categoriaDestino || null, preparados);
+      setArchivos([]);
+    } finally {
+      setSubiendo(false);
+    }
   };
 
   return (
@@ -61,7 +71,7 @@ export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminP
           ref={inputRef}
           id={inputId}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           className="dropzone__input"
           onChange={(e) => agregarArchivos(e.target.files)}
@@ -85,10 +95,15 @@ export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminP
             </select>
           </label>
           <div className="dropzone__actions">
-            <button type="button" className="admin-btn admin-btn--primary" onClick={confirmarSubida}>
-              Subir {archivos.length} foto{archivos.length === 1 ? '' : 's'}
+            <button
+              type="button"
+              className="admin-btn admin-btn--primary"
+              onClick={confirmarSubida}
+              disabled={subiendo}
+            >
+              {subiendo ? 'Subiendo…' : `Subir ${archivos.length} foto${archivos.length === 1 ? '' : 's'}`}
             </button>
-            <button type="button" className="admin-btn" onClick={() => setArchivos([])}>
+            <button type="button" className="admin-btn" onClick={() => setArchivos([])} disabled={subiendo}>
               Cancelar
             </button>
           </div>
@@ -106,7 +121,15 @@ export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminP
           {fotos.map((foto) => (
             <li key={foto.id} className="admin-photo-tile">
               <div className="admin-photo-tile__image">
-                <PlaceholderPhoto seed={foto.seed} tono={foto.tono} />
+                {foto.url ? (
+                  foto.tipo === 'video' ? (
+                    <video src={foto.url} muted />
+                  ) : (
+                    <img src={foto.url} alt="" />
+                  )
+                ) : (
+                  <PlaceholderPhoto seed={foto.seed} tono={foto.tono} />
+                )}
               </div>
               <label className="admin-photo-tile__select-label">
                 <span className="visually-hidden">Categoría de esta foto</span>

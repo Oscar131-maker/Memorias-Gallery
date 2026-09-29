@@ -8,3 +8,9 @@ skills-lock.json
 Dockerfile
 .dockerignore
 railway.json
+backend/.venv
+**/__pycache__
+backend/.env
+backend/memorias.db
+backend/_test.db
+backend/uploads

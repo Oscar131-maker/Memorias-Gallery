@@ -6,6 +6,9 @@ import AdminLogin from './pages/admin/AdminLogin';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminGalleryForm from './pages/admin/AdminGalleryForm';
 import AdminGalleryEdit from './pages/admin/AdminGalleryEdit';
+import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
+import AdminClientsPage from './pages/admin/AdminClientsPage';
+import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 import { AdminDataProvider } from './context/AdminDataContext';
 
 export default function App() {
@@ -19,6 +22,9 @@ export default function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="galerias/nueva" element={<AdminGalleryForm />} />
           <Route path="galerias/:slug" element={<AdminGalleryEdit />} />
+          <Route path="categorias" element={<AdminCategoriesPage />} />
+          <Route path="clientes" element={<AdminClientsPage />} />
+          <Route path="ajustes" element={<AdminSettingsPage />} />
         </Route>
 
         <Route path="/:slug" element={<GalleryLanding />} />

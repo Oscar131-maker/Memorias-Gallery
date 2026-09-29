@@ -1,16 +1,18 @@
-import type { Category, GalleryEvent, Photo } from './mockGallery';
+import type { Category, GalleryEvent, GalleryTag, Photo, StudioSettings } from './mockGallery';
 
 // El prototipo no tiene backend todavía, así que usamos localStorage como
 // estante-puente para la "base de datos": cualquier pestaña o recarga debe
 // ver el mismo estado (publicar en una pestaña, abrir el enlace en otra).
 // En producción esto se sustituye por llamadas reales a la API de FastAPI.
 
-const CLAVE = 'memorias-admin-data-v1';
+const CLAVE = 'memorias-admin-data-v2';
 
 export interface EstadoPersistido {
   eventos: GalleryEvent[];
   categorias: Category[];
   fotos: Photo[];
+  tags: GalleryTag[];
+  settings?: StudioSettings;
 }
 
 export function cargarEstadoPersistido(): EstadoPersistido | null {

@@ -4,10 +4,28 @@
 
 export type Tono = 'vela' | 'vino' | 'noche';
 export type EstadoGaleria = 'borrador' | 'publicada' | 'archivada';
+export type TipoMedia = 'foto' | 'video';
 
 export interface Portada {
   seed: number;
   tono: Tono;
+  /** true si la portada destacada es un video de fondo en vez de una imagen. */
+  esVideo?: boolean;
+  /** Data URL de la imagen destacada subida por el estudio, si hay una. */
+  imagenUrl?: string;
+  /** Data URL del video de fondo subido por el estudio, si hay uno. */
+  videoUrl?: string;
+}
+
+/**
+ * Etiqueta de galería (nivel evento) -- concepto tipo "categorías de WordPress":
+ * global, reutilizable entre distintas galerías, con contador de cuántas
+ * galerías la usan. No debe confundirse con `Category`, que agrupa FOTOS
+ * dentro de una sola galería (Ceremonia, Recepción, etc.).
+ */
+export interface GalleryTag {
+  id: string;
+  nombre: string;
 }
 
 export interface GalleryEvent {
@@ -23,6 +41,10 @@ export interface GalleryEvent {
   fechaExpiracion: string | null;
   estado: EstadoGaleria;
   portada: Portada;
+  /** Ids de GalleryTag asociadas a esta galería (0 o más). */
+  tagIds: string[];
+  /** Timestamp de creación (ms) -- para ordenar "Recientes" / "Antiguas". */
+  creadoEn: number;
 }
 
 export interface Category {
@@ -39,6 +61,9 @@ export interface Photo {
   seed: number;
   tono: Tono;
   aspecto: number; // ancho / alto
+  tipo: TipoMedia;
+  /** Data URL del archivo real subido por el estudio, si hay uno. */
+  url?: string;
 }
 
 const aspectos = [0.75, 1, 1.33, 0.8, 1.5, 0.66, 1.1];
@@ -61,11 +86,20 @@ function generarFotosPara(eventId: string, categorias: { id: string; tono: Tono 
         seed,
         tono: cat.tono,
         aspecto: aspectos[seed % aspectos.length],
+        tipo: seed % 6 === 0 ? 'video' : 'foto',
       });
     }
   });
   return fotos;
 }
+
+export const tagsSeed: GalleryTag[] = [
+  { id: 'tag-bodas', nombre: 'Bodas' },
+  { id: 'tag-bautizos', nombre: 'Bautizos' },
+  { id: 'tag-cumpleanos', nombre: 'Cumpleaños' },
+  { id: 'tag-aniversarios', nombre: 'Aniversarios' },
+  { id: 'tag-sesiones', nombre: 'Sesiones familiares' },
+];
 
 export const eventosSeed: GalleryEvent[] = [
   {
@@ -80,6 +114,8 @@ export const eventosSeed: GalleryEvent[] = [
     fechaExpiracion: null,
     estado: 'publicada',
     portada: { seed: 0, tono: 'vela' },
+    tagIds: ['tag-bodas'],
+    creadoEn: Date.now() - 1000 * 60 * 60 * 24 * 10,
   },
   {
     id: 'evt-2',
@@ -93,6 +129,8 @@ export const eventosSeed: GalleryEvent[] = [
     fechaExpiracion: null,
     estado: 'borrador',
     portada: { seed: 100, tono: 'vino' },
+    tagIds: ['tag-bodas'],
+    creadoEn: Date.now() - 1000 * 60 * 60 * 24 * 2,
   },
 ];
 
@@ -133,3 +171,18 @@ export function tonoAleatorio(): Tono {
 export function nuevoSeedFoto() {
   return siguienteSeed();
 }
+
+/** Configuración general del estudio -- página "Ajustes" del panel admin. */
+export interface StudioSettings {
+  estudioNombre: string;
+  estudioEmail: string;
+  colorMarca: string;
+  diasExpiracionDefault: number;
+}
+
+export const settingsSeed: StudioSettings = {
+  estudioNombre: 'Memorias Films',
+  estudioEmail: 'hola@memoriasfilms.com',
+  colorMarca: '#5A13AD',
+  diasExpiracionDefault: 90,
+};

@@ -3,12 +3,17 @@ import {
   categoriasSeed,
   eventosSeed,
   fotosSeed,
+  tagsSeed,
+  settingsSeed,
   nuevoSeedFoto,
   tonoAleatorio,
   type Category,
   type EstadoGaleria,
   type GalleryEvent,
+  type GalleryTag,
   type Photo,
+  type StudioSettings,
+  type TipoMedia,
 } from '../data/mockGallery';
 import { cargarEstadoPersistido, guardarEstadoPersistido, suscribirseACambiosExternos } from '../data/persistence';
 
@@ -25,12 +30,16 @@ export interface NuevaGaleriaInput {
   descargasHabilitadas: boolean;
   descargaPorLoteHabilitada: boolean;
   fechaExpiracion: string | null;
+  tagIds: string[];
+  estadoInicial?: EstadoGaleria;
 }
 
 interface AdminDataContextValue {
   eventos: GalleryEvent[];
   categorias: Category[];
   fotos: Photo[];
+  tags: GalleryTag[];
+  settings: StudioSettings;
   getEventoBySlug: (slug: string) => GalleryEvent | undefined;
   getCategoriasDeEvento: (eventId: string) => Category[];
   getFotosDeEvento: (eventId: string) => Photo[];
@@ -38,13 +47,19 @@ interface AdminDataContextValue {
   crearGaleria: (input: NuevaGaleriaInput) => GalleryEvent;
   actualizarGaleria: (id: string, cambios: Partial<GalleryEvent>) => void;
   cambiarEstado: (id: string, estado: EstadoGaleria) => void;
+  eliminarGaleria: (id: string) => void;
+  eliminarGalerias: (ids: string[]) => void;
   agregarCategoria: (eventId: string, nombre: string) => void;
   renombrarCategoria: (categoryId: string, nombre: string) => void;
   eliminarCategoria: (categoryId: string) => void;
   moverCategoria: (categoryId: string, direccion: -1 | 1) => void;
-  simularSubidaFotos: (eventId: string, categoryId: string | null, cantidad: number) => void;
+  subirFotos: (eventId: string, categoryId: string | null, archivos: { url: string; tipo: TipoMedia; aspecto: number }[]) => void;
   asignarCategoriaFoto: (fotoId: string, categoryId: string | null) => void;
   eliminarFoto: (fotoId: string) => void;
+  agregarTag: (nombre: string) => GalleryTag;
+  eliminarTag: (tagId: string) => void;
+  contarGaleriasPorTag: (tagId: string) => number;
+  actualizarSettings: (cambios: Partial<StudioSettings>) => void;
 }
 
 const AdminDataContext = createContext<AdminDataContextValue | null>(null);
@@ -54,13 +69,15 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [eventos, setEventos] = useState<GalleryEvent[]>(persistido?.eventos ?? eventosSeed);
   const [categorias, setCategorias] = useState<Category[]>(persistido?.categorias ?? categoriasSeed);
   const [fotos, setFotos] = useState<Photo[]>(persistido?.fotos ?? fotosSeed);
+  const [tags, setTags] = useState<GalleryTag[]>(persistido?.tags ?? tagsSeed);
+  const [settings, setSettings] = useState<StudioSettings>(persistido?.settings ?? settingsSeed);
 
   // Simula la base de datos: cualquier cambio se guarda de inmediato para
   // que otra pestaña (p. ej. el enlace público abierto en una nueva) vea el
   // mismo estado en su próxima carga.
   useEffect(() => {
-    guardarEstadoPersistido({ eventos, categorias, fotos });
-  }, [eventos, categorias, fotos]);
+    guardarEstadoPersistido({ eventos, categorias, fotos, tags, settings });
+  }, [eventos, categorias, fotos, tags, settings]);
 
   // Si el equipo tiene el admin abierto en dos pestañas, refleja los cambios
   // hechos en la otra sin necesidad de recargar.
@@ -70,6 +87,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         setEventos(estado.eventos);
         setCategorias(estado.categorias);
         setFotos(estado.fotos);
+        setTags(estado.tags ?? tagsSeed);
+        setSettings(estado.settings ?? settingsSeed);
       }),
     [],
   );
@@ -88,8 +107,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       descargasHabilitadas: input.descargasHabilitadas,
       descargaPorLoteHabilitada: input.descargaPorLoteHabilitada,
       fechaExpiracion: input.fechaExpiracion,
-      estado: 'borrador',
+      estado: input.estadoInicial ?? 'borrador',
       portada: { seed: nuevoSeedFoto(), tono: tonoAleatorio() },
+      tagIds: input.tagIds,
+      creadoEn: Date.now(),
     };
     setEventos((prev) => [...prev, nuevo]);
     return nuevo;
@@ -101,6 +122,19 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
   const cambiarEstado = (id: string, estado: EstadoGaleria) => {
     setEventos((prev) => prev.map((e) => (e.id === id ? { ...e, estado } : e)));
+  };
+
+  const eliminarGaleria = (id: string) => {
+    setEventos((prev) => prev.filter((e) => e.id !== id));
+    setCategorias((prev) => prev.filter((c) => c.eventId !== id));
+    setFotos((prev) => prev.filter((f) => f.eventId !== id));
+  };
+
+  const eliminarGalerias = (ids: string[]) => {
+    const idsSet = new Set(ids);
+    setEventos((prev) => prev.filter((e) => !idsSet.has(e.id)));
+    setCategorias((prev) => prev.filter((c) => !idsSet.has(c.eventId)));
+    setFotos((prev) => prev.filter((f) => !idsSet.has(f.eventId)));
   };
 
   const agregarCategoria = (eventId: string, nombre: string) => {
@@ -139,8 +173,12 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const simularSubidaFotos = (eventId: string, categoryId: string | null, cantidad: number) => {
-    const nuevas: Photo[] = Array.from({ length: cantidad }).map(() => {
+  const subirFotos = (
+    eventId: string,
+    categoryId: string | null,
+    archivos: { url: string; tipo: TipoMedia; aspecto: number }[],
+  ) => {
+    const nuevas: Photo[] = archivos.map((archivo) => {
       const seed = nuevoSeedFoto();
       return {
         id: `foto-${seed}-${Date.now()}`,
@@ -148,7 +186,9 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         categoryId,
         seed,
         tono: tonoAleatorio(),
-        aspecto: [0.75, 1, 1.33, 0.8, 1.5][seed % 5],
+        aspecto: archivo.aspecto,
+        tipo: archivo.tipo,
+        url: archivo.url,
       };
     });
     setFotos((prev) => [...prev, ...nuevas]);
@@ -162,11 +202,30 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     setFotos((prev) => prev.filter((f) => f.id !== fotoId));
   };
 
+  const agregarTag = (nombre: string): GalleryTag => {
+    const nuevo: GalleryTag = { id: `tag-${Date.now()}`, nombre };
+    setTags((prev) => [...prev, nuevo]);
+    return nuevo;
+  };
+
+  const eliminarTag = (tagId: string) => {
+    setTags((prev) => prev.filter((t) => t.id !== tagId));
+    setEventos((prev) => prev.map((e) => ({ ...e, tagIds: e.tagIds.filter((id) => id !== tagId) })));
+  };
+
+  const contarGaleriasPorTag = (tagId: string) => eventos.filter((e) => e.tagIds.includes(tagId)).length;
+
+  const actualizarSettings = (cambios: Partial<StudioSettings>) => {
+    setSettings((prev) => ({ ...prev, ...cambios }));
+  };
+
   const value = useMemo<AdminDataContextValue>(
     () => ({
       eventos,
       categorias,
       fotos,
+      tags,
+      settings,
       getEventoBySlug: (slug) => eventos.find((e) => e.slug === slug),
       getCategoriasDeEvento: (eventId) =>
         categorias.filter((c) => c.eventId === eventId).sort((a, b) => a.orden - b.orden),
@@ -175,15 +234,21 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       crearGaleria,
       actualizarGaleria,
       cambiarEstado,
+      eliminarGaleria,
+      eliminarGalerias,
       agregarCategoria,
       renombrarCategoria,
       eliminarCategoria,
       moverCategoria,
-      simularSubidaFotos,
+      subirFotos,
       asignarCategoriaFoto,
       eliminarFoto,
+      agregarTag,
+      eliminarTag,
+      contarGaleriasPorTag,
+      actualizarSettings,
     }),
-    [eventos, categorias, fotos],
+    [eventos, categorias, fotos, tags, settings],
   );
 
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;

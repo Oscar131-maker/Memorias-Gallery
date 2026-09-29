@@ -1,71 +1,171 @@
-.admin {
+/* Shell: sidebar oscuro fijo + área principal con scroll propio. */
+.admin-shell {
   min-height: 100svh;
+  display: flex;
+  align-items: stretch;
   background: var(--color-off-white);
 }
 
-.admin__topbar {
+.admin-sidebar {
+  flex-shrink: 0;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background: var(--color-ink);
+  padding: var(--space-3) var(--space-2);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+.admin-sidebar__brand-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-sidebar__brand {
+  color: var(--color-white);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.admin-sidebar__sprocket {
+  display: flex;
+  gap: 5px;
+}
+
+.admin-sidebar__sprocket span {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #d4a857;
+  flex-shrink: 0;
+}
+
+.admin-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-sidebar__item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-white);
-  border-bottom: var(--border-subtle);
-}
-
-.admin__brand {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  color: var(--color-black);
-}
-
-.admin__brand strong {
-  font-weight: bold;
-  letter-spacing: 0.16em;
-}
-
-.admin__brand span {
-  color: var(--color-violet);
-}
-
-.admin__nav {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-size: 14px;
-}
-
-.admin__nav a {
-  color: var(--color-caption);
-  text-decoration: none;
-}
-
-.admin__nav a:hover,
-.admin__nav a[aria-current='page'] {
-  color: var(--color-black);
-}
-
-.admin__logout {
-  background: none;
-  border: var(--border-subtle);
-  color: var(--color-caption);
+  gap: 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-button);
-  padding: 7px 12px;
+  color: var(--color-ink-caption);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  border: none;
+  background: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+a.admin-sidebar__item:hover {
+  background: var(--color-ink-soft);
+  color: var(--color-white);
+}
+
+.admin-sidebar__item.is-active {
+  background: var(--color-violet);
+  color: var(--color-white);
+}
+
+.admin-sidebar__item--disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.admin-sidebar__spacer {
+  flex: 1;
+}
+
+.admin-sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-ink-soft);
+  border: none;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: left;
+  color: var(--color-white);
+  transition: background 0.2s ease;
+}
+
+.admin-sidebar__user:hover {
+  background: var(--color-ink-border);
+}
+
+.admin-sidebar__avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-lilac);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-sidebar__user-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+}
+
+.admin-sidebar__user-name {
   font-size: 13px;
+  font-weight: 500;
 }
 
-.admin__logout:hover {
-  border-color: var(--color-error);
-  color: var(--color-error);
+.admin-sidebar__user-role {
+  font-size: 11px;
+  color: var(--color-ink-caption);
 }
 
-.admin__main {
-  max-width: 1080px;
+.admin-sidebar__logout-icon {
+  color: var(--color-ink-caption);
+  flex-shrink: 0;
+}
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .admin-shell {
+    flex-direction: column;
+  }
+  .admin-sidebar {
+    position: static;
+    height: auto;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-x: auto;
+  }
+  .admin-sidebar__spacer {
+    display: none;
+  }
+  .admin-main {
+    padding: var(--space-2);
+  }
 }
 
 .admin__header-row {
@@ -126,6 +226,7 @@
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 
@@ -188,6 +289,8 @@
 
 .admin-form input[type='text'],
 .admin-form input[type='password'],
+.admin-form input[type='email'],
+.admin-form input[type='number'],
 .admin-form input[type='date'] {
   width: 100%;
   background: var(--color-white);
@@ -211,6 +314,12 @@
 .admin-form__error {
   font-size: 13px;
   color: var(--color-error);
+  margin: 2px 0 0;
+}
+
+.admin-form__success {
+  font-size: 13px;
+  color: var(--color-success);
   margin: 2px 0 0;
 }
 
@@ -242,41 +351,32 @@
   accent-color: var(--color-violet);
 }
 
-/* Estado badge */
+/* Estado badge -- pastilla sólida, como en el mockup de tarjetas */
 .status-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: var(--radius-pill);
-  border: var(--border-subtle);
-  color: var(--color-caption);
-  background: var(--color-white);
-}
-
-.status-badge::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+  border: none;
+  color: var(--color-white);
+  background: var(--color-caption);
 }
 
 .status-badge--publicada {
-  color: var(--color-violet);
-  border-color: var(--color-violet);
+  background: var(--color-success);
 }
 
 .status-badge--borrador {
-  color: var(--color-caption);
+  background: var(--color-warning);
 }
 
 .status-badge--archivada {
-  color: var(--color-error);
-  border-color: var(--color-error);
+  background: var(--color-error);
 }
 
 /* Tabs internas de edición de galería */

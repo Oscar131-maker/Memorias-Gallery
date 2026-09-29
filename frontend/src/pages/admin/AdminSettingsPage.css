@@ -1,0 +1,41 @@
+.settings-page__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.settings-page__color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-page__color-input {
+  width: 44px;
+  height: 36px;
+  border: var(--border-subtle);
+  border-radius: 8px;
+  padding: 2px;
+  background: var(--color-white);
+  cursor: pointer;
+}
+
+.settings-page__color-value {
+  font-size: 13px;
+  color: var(--color-caption);
+  letter-spacing: 0.02em;
+}
+
+.settings-page__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-page__saved {
+  font-size: 13px;
+  color: var(--color-success);
+  font-weight: 500;
+}
