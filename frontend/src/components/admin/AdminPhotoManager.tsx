@@ -2,8 +2,7 @@ import { useId, useRef, useState, type DragEvent } from 'react';
 import './AdminPhotoManager.css';
 import PlaceholderPhoto from '../PlaceholderPhoto';
 import { useAdminData } from '../../context/AdminDataContext';
-import { archivoADataUrl, aspectoDeImagen } from '../../utils/archivo';
-import type { Category, Photo, TipoMedia } from '../../data/mockGallery';
+import type { Category, Photo } from '../../data/mockGallery';
 
 interface AdminPhotoManagerProps {
   eventId: string;
@@ -36,15 +35,7 @@ export default function AdminPhotoManager({ eventId, categorias, fotos }: AdminP
     if (archivos.length === 0) return;
     setSubiendo(true);
     try {
-      const preparados = await Promise.all(
-        archivos.map(async (file) => {
-          const tipo: TipoMedia = file.type.startsWith('video/') ? 'video' : 'foto';
-          const url = await archivoADataUrl(file);
-          const aspecto = tipo === 'foto' ? await aspectoDeImagen(url) : 16 / 9;
-          return { url, tipo, aspecto };
-        }),
-      );
-      subirFotos(eventId, categoriaDestino || null, preparados);
+      await subirFotos(eventId, categoriaDestino || null, archivos);
       setArchivos([]);
     } finally {
       setSubiendo(false);

@@ -1,25 +1,23 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  categoriasSeed,
   eventosSeed,
+  categoriasSeed,
   fotosSeed,
   tagsSeed,
   settingsSeed,
-  nuevoSeedFoto,
-  tonoAleatorio,
   type Category,
   type EstadoGaleria,
   type GalleryEvent,
   type GalleryTag,
   type Photo,
   type StudioSettings,
-  type TipoMedia,
 } from '../data/mockGallery';
-import { cargarEstadoPersistido, guardarEstadoPersistido, suscribirseACambiosExternos } from '../data/persistence';
+import * as adminApi from '../api/admin';
+import { isAuthenticated } from '../api/client';
 
-// Fuente de verdad en memoria para el prototipo. En producción, cada una de
-// estas funciones es una llamada a la API de FastAPI (con sus propias
-// validaciones server-side: unicidad de slug, hash de contraseña, etc.)
+// El contexto de administración ahora habla con el backend FastAPI. Si no hay
+// sesión autenticada, caemos en los datos de muestra para que el login y la
+// demo sigan funcionando sin error.
 
 export interface NuevaGaleriaInput {
   nombreEvento: string;
@@ -40,184 +38,184 @@ interface AdminDataContextValue {
   fotos: Photo[];
   tags: GalleryTag[];
   settings: StudioSettings;
+  cargando: boolean;
   getEventoBySlug: (slug: string) => GalleryEvent | undefined;
   getCategoriasDeEvento: (eventId: string) => Category[];
   getFotosDeEvento: (eventId: string) => Photo[];
-  slugDisponible: (slug: string, ignorarId?: string) => boolean;
-  crearGaleria: (input: NuevaGaleriaInput) => GalleryEvent;
-  actualizarGaleria: (id: string, cambios: Partial<GalleryEvent>) => void;
-  cambiarEstado: (id: string, estado: EstadoGaleria) => void;
-  eliminarGaleria: (id: string) => void;
-  eliminarGalerias: (ids: string[]) => void;
-  agregarCategoria: (eventId: string, nombre: string) => void;
-  renombrarCategoria: (categoryId: string, nombre: string) => void;
-  eliminarCategoria: (categoryId: string) => void;
-  moverCategoria: (categoryId: string, direccion: -1 | 1) => void;
-  subirFotos: (eventId: string, categoryId: string | null, archivos: { url: string; tipo: TipoMedia; aspecto: number }[]) => void;
-  asignarCategoriaFoto: (fotoId: string, categoryId: string | null) => void;
-  eliminarFoto: (fotoId: string) => void;
-  agregarTag: (nombre: string) => GalleryTag;
-  eliminarTag: (tagId: string) => void;
-  contarGaleriasPorTag: (tagId: string) => number;
-  actualizarSettings: (cambios: Partial<StudioSettings>) => void;
+  slugDisponible: (slug: string, ignorarId?: string) => Promise<boolean>;
+  crearGaleria: (input: NuevaGaleriaInput) => Promise<GalleryEvent>;
+  actualizarGaleria: (id: string, cambios: Partial<GalleryEvent>) => Promise<void>;
+  cambiarEstado: (id: string, estado: EstadoGaleria) => Promise<void>;
+  eliminarGaleria: (id: string) => Promise<void>;
+  eliminarGalerias: (ids: string[]) => Promise<void>;
+  agregarCategoria: (eventId: string, nombre: string) => Promise<void>;
+  renombrarCategoria: (categoryId: string, nombre: string) => Promise<void>;
+  eliminarCategoria: (categoryId: string) => Promise<void>;
+  moverCategoria: (categoryId: string, direccion: -1 | 1) => Promise<void>;
+  subirFotos: (eventId: string, categoryId: string | null, archivos: File[]) => Promise<void>;
+  asignarCategoriaFoto: (fotoId: string, categoryId: string | null) => Promise<void>;
+  eliminarFoto: (fotoId: string) => Promise<void>;
+  agregarTag: (nombre: string) => Promise<GalleryTag>;
+  eliminarTag: (tagId: string) => Promise<void>;
+  contarGaleriasPorTag: (tagId: string) => Promise<number>;
+  actualizarSettings: (cambios: Partial<StudioSettings>) => Promise<void>;
+  recargar: () => Promise<void>;
+  recargarGaleria: (eventId: string) => Promise<void>;
+  subirCover: (eventId: string, file: File) => Promise<void>;
 }
 
 const AdminDataContext = createContext<AdminDataContextValue | null>(null);
 
 export function AdminDataProvider({ children }: { children: ReactNode }) {
-  const persistido = useRef(cargarEstadoPersistido()).current;
-  const [eventos, setEventos] = useState<GalleryEvent[]>(persistido?.eventos ?? eventosSeed);
-  const [categorias, setCategorias] = useState<Category[]>(persistido?.categorias ?? categoriasSeed);
-  const [fotos, setFotos] = useState<Photo[]>(persistido?.fotos ?? fotosSeed);
-  const [tags, setTags] = useState<GalleryTag[]>(persistido?.tags ?? tagsSeed);
-  const [settings, setSettings] = useState<StudioSettings>(persistido?.settings ?? settingsSeed);
+  const [eventos, setEventos] = useState<GalleryEvent[]>(eventosSeed);
+  const [categorias, setCategorias] = useState<Category[]>(categoriasSeed);
+  const [fotos, setFotos] = useState<Photo[]>(fotosSeed);
+  const [tags, setTags] = useState<GalleryTag[]>(tagsSeed);
+  const [settings, setSettings] = useState<StudioSettings>(settingsSeed);
+  const [cargando, setCargando] = useState(false);
 
-  // Simula la base de datos: cualquier cambio se guarda de inmediato para
-  // que otra pestaña (p. ej. el enlace público abierto en una nueva) vea el
-  // mismo estado en su próxima carga.
+  const autenticado = isAuthenticated();
+
+  const recargar = async () => {
+    if (!autenticado) return;
+    setCargando(true);
+    try {
+      const [evs, tgs, stt] = await Promise.all([
+        adminApi.listarGalerias(),
+        adminApi.listarTags(),
+        adminApi.obtenerSettings().catch(() => settingsSeed),
+      ]);
+      setEventos(evs);
+      setTags(tgs);
+      setSettings(stt);
+    } finally {
+      setCargando(false);
+    }
+  };
+
   useEffect(() => {
-    guardarEstadoPersistido({ eventos, categorias, fotos, tags, settings });
-  }, [eventos, categorias, fotos, tags, settings]);
+    if (autenticado) recargar();
+  }, [autenticado]);
 
-  // Si el equipo tiene el admin abierto en dos pestañas, refleja los cambios
-  // hechos en la otra sin necesidad de recargar.
-  useEffect(
-    () =>
-      suscribirseACambiosExternos((estado) => {
-        setEventos(estado.eventos);
-        setCategorias(estado.categorias);
-        setFotos(estado.fotos);
-        setTags(estado.tags ?? tagsSeed);
-        setSettings(estado.settings ?? settingsSeed);
-      }),
-    [],
-  );
+  const slugDisponible = async (slug: string, ignorarId?: string) => {
+    if (!autenticado) return true;
+    try {
+      const lista = await adminApi.listarGalerias();
+      return !lista.some((e) => e.slug === slug && e.id !== ignorarId);
+    } catch {
+      return true;
+    }
+  };
 
-  const slugDisponible = (slug: string, ignorarId?: string) =>
-    !eventos.some((e) => e.slug === slug && e.id !== ignorarId);
-
-  const crearGaleria = (input: NuevaGaleriaInput): GalleryEvent => {
-    const nuevo: GalleryEvent = {
-      id: `evt-${Date.now()}`,
-      slug: input.slug,
-      nombreEvento: input.nombreEvento,
-      fechaEvento: input.fechaEvento,
-      lugar: input.lugar,
-      password: input.password,
-      descargasHabilitadas: input.descargasHabilitadas,
-      descargaPorLoteHabilitada: input.descargaPorLoteHabilitada,
-      fechaExpiracion: input.fechaExpiracion,
-      estado: input.estadoInicial ?? 'borrador',
-      portada: { seed: nuevoSeedFoto(), tono: tonoAleatorio() },
-      tagIds: input.tagIds,
-      creadoEn: Date.now(),
-    };
-    setEventos((prev) => [...prev, nuevo]);
+  const crearGaleria = async (input: NuevaGaleriaInput): Promise<GalleryEvent> => {
+    const nuevo = await adminApi.crearGaleria(input);
+    await recargar();
     return nuevo;
   };
 
-  const actualizarGaleria = (id: string, cambios: Partial<GalleryEvent>) => {
-    setEventos((prev) => prev.map((e) => (e.id === id ? { ...e, ...cambios } : e)));
+  const actualizarGaleria = async (id: string, cambios: Partial<GalleryEvent>) => {
+    await adminApi.actualizarGaleria(id, cambios);
+    await recargar();
   };
 
-  const cambiarEstado = (id: string, estado: EstadoGaleria) => {
-    setEventos((prev) => prev.map((e) => (e.id === id ? { ...e, estado } : e)));
+  const cambiarEstado = async (id: string, estado: EstadoGaleria) => {
+    await adminApi.cambiarEstadoGaleria(id, estado);
+    await recargar();
   };
 
-  const eliminarGaleria = (id: string) => {
-    setEventos((prev) => prev.filter((e) => e.id !== id));
-    setCategorias((prev) => prev.filter((c) => c.eventId !== id));
-    setFotos((prev) => prev.filter((f) => f.eventId !== id));
+  const eliminarGaleria = async (id: string) => {
+    await adminApi.eliminarGaleria(id);
+    await recargar();
   };
 
-  const eliminarGalerias = (ids: string[]) => {
-    const idsSet = new Set(ids);
-    setEventos((prev) => prev.filter((e) => !idsSet.has(e.id)));
-    setCategorias((prev) => prev.filter((c) => !idsSet.has(c.eventId)));
-    setFotos((prev) => prev.filter((f) => !idsSet.has(f.eventId)));
+  const eliminarGalerias = async (ids: string[]) => {
+    await adminApi.eliminarGalerias(ids);
+    await recargar();
   };
 
-  const agregarCategoria = (eventId: string, nombre: string) => {
-    setCategorias((prev) => {
-      const orden = prev.filter((c) => c.eventId === eventId).length;
-      return [...prev, { id: `cat-${Date.now()}`, eventId, nombre, orden }];
-    });
+  const agregarCategoria = async (eventId: string, nombre: string) => {
+    await adminApi.agregarCategoria(eventId, nombre);
+    await recargar();
   };
 
-  const renombrarCategoria = (categoryId: string, nombre: string) => {
-    setCategorias((prev) => prev.map((c) => (c.id === categoryId ? { ...c, nombre } : c)));
+  const renombrarCategoria = async (categoryId: string, nombre: string) => {
+    const cat = categorias.find((c) => c.id === categoryId);
+    if (!cat) return;
+    await adminApi.renombrarCategoria(cat.eventId, categoryId, nombre);
+    await recargar();
   };
 
-  const eliminarCategoria = (categoryId: string) => {
-    setCategorias((prev) => prev.filter((c) => c.id !== categoryId));
-    // Las fotos de esta categoría quedan "sin categoría", nunca se eliminan.
-    setFotos((prev) => prev.map((f) => (f.categoryId === categoryId ? { ...f, categoryId: null } : f)));
+  const eliminarCategoria = async (categoryId: string) => {
+    const cat = categorias.find((c) => c.id === categoryId);
+    if (!cat) return;
+    await adminApi.eliminarCategoria(cat.eventId, categoryId);
+    await recargar();
   };
 
-  const moverCategoria = (categoryId: string, direccion: -1 | 1) => {
-    setCategorias((prev) => {
-      const categoria = prev.find((c) => c.id === categoryId);
-      if (!categoria) return prev;
-      const hermanas = prev.filter((c) => c.eventId === categoria.eventId).sort((a, b) => a.orden - b.orden);
-      const idx = hermanas.findIndex((c) => c.id === categoryId);
-      const idxDestino = idx + direccion;
-      if (idxDestino < 0 || idxDestino >= hermanas.length) return prev;
-      const ordenTemp = hermanas[idx].orden;
-      hermanas[idx].orden = hermanas[idxDestino].orden;
-      hermanas[idxDestino].orden = ordenTemp;
-      return prev.map((c) => {
-        if (c.id === hermanas[idx].id) return { ...c, orden: hermanas[idx].orden };
-        if (c.id === hermanas[idxDestino].id) return { ...c, orden: hermanas[idxDestino].orden };
-        return c;
-      });
-    });
+  const moverCategoria = async (categoryId: string, direccion: -1 | 1) => {
+    const cat = categorias.find((c) => c.id === categoryId);
+    if (!cat) return;
+    await adminApi.moverCategoria(cat.eventId, categoryId, direccion);
+    await recargar();
   };
 
-  const subirFotos = (
-    eventId: string,
-    categoryId: string | null,
-    archivos: { url: string; tipo: TipoMedia; aspecto: number }[],
-  ) => {
-    const nuevas: Photo[] = archivos.map((archivo) => {
-      const seed = nuevoSeedFoto();
-      return {
-        id: `foto-${seed}-${Date.now()}`,
-        eventId,
-        categoryId,
-        seed,
-        tono: tonoAleatorio(),
-        aspecto: archivo.aspecto,
-        tipo: archivo.tipo,
-        url: archivo.url,
-      };
-    });
-    setFotos((prev) => [...prev, ...nuevas]);
+  const subirFotos = async (eventId: string, categoryId: string | null, archivos: File[]) => {
+    if (archivos.length === 0) return;
+    await adminApi.subirFotos(eventId, categoryId, archivos);
+    await recargar();
   };
 
-  const asignarCategoriaFoto = (fotoId: string, categoryId: string | null) => {
-    setFotos((prev) => prev.map((f) => (f.id === fotoId ? { ...f, categoryId } : f)));
+  const subirCover = async (eventId: string, file: File) => {
+    await adminApi.subirCover(eventId, file);
+    await recargar();
   };
 
-  const eliminarFoto = (fotoId: string) => {
-    setFotos((prev) => prev.filter((f) => f.id !== fotoId));
+  const asignarCategoriaFoto = async (fotoId: string, categoryId: string | null) => {
+    await adminApi.asignarCategoriaFoto(fotoId, categoryId);
+    await recargar();
   };
 
-  const agregarTag = (nombre: string): GalleryTag => {
-    const nuevo: GalleryTag = { id: `tag-${Date.now()}`, nombre };
-    setTags((prev) => [...prev, nuevo]);
-    return nuevo;
+  const eliminarFoto = async (fotoId: string) => {
+    await adminApi.eliminarFoto(fotoId);
+    await recargar();
   };
 
-  const eliminarTag = (tagId: string) => {
-    setTags((prev) => prev.filter((t) => t.id !== tagId));
-    setEventos((prev) => prev.map((e) => ({ ...e, tagIds: e.tagIds.filter((id) => id !== tagId) })));
+  const agregarTag = async (nombre: string): Promise<GalleryTag> => {
+    const tag = await adminApi.agregarTag(nombre);
+    await recargar();
+    return tag;
   };
 
-  const contarGaleriasPorTag = (tagId: string) => eventos.filter((e) => e.tagIds.includes(tagId)).length;
-
-  const actualizarSettings = (cambios: Partial<StudioSettings>) => {
-    setSettings((prev) => ({ ...prev, ...cambios }));
+  const eliminarTag = async (tagId: string) => {
+    await adminApi.eliminarTag(tagId);
+    await recargar();
   };
+
+  const contarGaleriasPorTag = async (tagId: string): Promise<number> => {
+    try {
+      return await adminApi.contarGaleriasPorTag(tagId);
+    } catch {
+      return 0;
+    }
+  };
+
+  const actualizarSettings = async (cambios: Partial<StudioSettings>) => {
+    await adminApi.actualizarSettings(cambios);
+    await recargar();
+  };
+
+  const recargarGaleria = async (eventId: string) => {
+    if (!autenticado) return;
+    const { evento, categorias: cats, fotos: imgs } = await adminApi.obtenerDetalleGaleria(eventId);
+    setEventos((prev) => prev.map((e) => (e.id === eventId ? evento : e)));
+    setCategorias((prev) => [...prev.filter((c) => c.eventId !== eventId), ...cats]);
+    setFotos((prev) => [...prev.filter((f) => f.eventId !== eventId), ...imgs]);
+  };
+
+  const getEventoBySlug = (slug: string) => eventos.find((e) => e.slug === slug);
+  const getCategoriasDeEvento = (eventId: string) =>
+    categorias.filter((c) => c.eventId === eventId).sort((a, b) => a.orden - b.orden);
+  const getFotosDeEvento = (eventId: string) => fotos.filter((f) => f.eventId === eventId);
 
   const value = useMemo<AdminDataContextValue>(
     () => ({
@@ -226,10 +224,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       fotos,
       tags,
       settings,
-      getEventoBySlug: (slug) => eventos.find((e) => e.slug === slug),
-      getCategoriasDeEvento: (eventId) =>
-        categorias.filter((c) => c.eventId === eventId).sort((a, b) => a.orden - b.orden),
-      getFotosDeEvento: (eventId) => fotos.filter((f) => f.eventId === eventId),
+      cargando,
+      getEventoBySlug,
+      getCategoriasDeEvento,
+      getFotosDeEvento,
       slugDisponible,
       crearGaleria,
       actualizarGaleria,
@@ -247,8 +245,11 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       eliminarTag,
       contarGaleriasPorTag,
       actualizarSettings,
+      recargar,
+      recargarGaleria,
+      subirCover,
     }),
-    [eventos, categorias, fotos, tags, settings],
+    [eventos, categorias, fotos, tags, settings, cargando],
   );
 
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;

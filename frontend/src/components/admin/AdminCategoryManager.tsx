@@ -12,10 +12,10 @@ export default function AdminCategoryManager({ eventId, categorias }: AdminCateg
   const { agregarCategoria, renombrarCategoria, eliminarCategoria, moverCategoria } = useAdminData();
   const [nombreNueva, setNombreNueva] = useState('');
 
-  const alAgregar = (e: FormEvent) => {
+  const alAgregar = async (e: FormEvent) => {
     e.preventDefault();
     if (!nombreNueva.trim()) return;
-    agregarCategoria(eventId, nombreNueva.trim());
+    await agregarCategoria(eventId, nombreNueva.trim());
     setNombreNueva('');
   };
 
@@ -25,12 +25,12 @@ export default function AdminCategoryManager({ eventId, categorias }: AdminCateg
         {categorias.map((cat, idx) => (
           <li key={cat.id} className="category-manager__item">
             <div className="category-manager__order">
-              <button type="button" onClick={() => moverCategoria(cat.id, -1)} disabled={idx === 0} aria-label="Subir">
+              <button type="button" onClick={() => void moverCategoria(cat.id, -1)} disabled={idx === 0} aria-label="Subir">
                 ↑
               </button>
               <button
                 type="button"
-                onClick={() => moverCategoria(cat.id, 1)}
+                onClick={() => void moverCategoria(cat.id, 1)}
                 disabled={idx === categorias.length - 1}
                 aria-label="Bajar"
               >
@@ -40,13 +40,13 @@ export default function AdminCategoryManager({ eventId, categorias }: AdminCateg
             <input
               type="text"
               value={cat.nombre}
-              onChange={(e) => renombrarCategoria(cat.id, e.target.value)}
+              onChange={(e) => void renombrarCategoria(cat.id, e.target.value)}
               aria-label="Nombre de categoría"
             />
             <button
               type="button"
               className="category-manager__delete"
-              onClick={() => eliminarCategoria(cat.id)}
+              onClick={() => void eliminarCategoria(cat.id)}
               aria-label="Eliminar categoría"
             >
               Eliminar

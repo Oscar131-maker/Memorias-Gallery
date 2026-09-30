@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../../styles/admin.css';
 import './AdminLogin.css';
-import { CREDENCIALES_DEMO, adminAutenticado, iniciarSesionAdmin } from '../../hooks/useAdminSession';
+import { adminAutenticado } from '../../hooks/useAdminSession';
 import { Navigate } from 'react-router-dom';
+import { login as apiLogin } from '../../api/admin';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -15,15 +16,14 @@ export default function AdminLogin() {
     return <Navigate to="/admin" replace />;
   }
 
-  const alEnviar = (e: FormEvent) => {
+  const alEnviar = async (e: FormEvent) => {
     e.preventDefault();
-    // Simula el login JWT de admin (usuario/contraseña del equipo Memorias).
-    // Distinto del flujo de contraseña de galería del cliente.
-    if (usuario === CREDENCIALES_DEMO.usuario && password === CREDENCIALES_DEMO.password) {
-      iniciarSesionAdmin();
+    setError(null);
+    try {
+      await apiLogin(usuario, password);
       navigate('/admin');
-    } else {
-      setError('Usuario o contraseña incorrectos.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Usuario o contraseña incorrectos.');
     }
   };
 

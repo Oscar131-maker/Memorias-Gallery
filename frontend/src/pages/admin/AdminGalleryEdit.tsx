@@ -9,7 +9,6 @@ import GalleryLinkBox from '../../components/admin/GalleryLinkBox';
 import FeaturedMediaCard from '../../components/admin/FeaturedMediaCard';
 import GalleryTagsCard from '../../components/admin/GalleryTagsCard';
 import { useAdminData } from '../../context/AdminDataContext';
-import { archivoADataUrl } from '../../utils/archivo';
 import type { EstadoGaleria, GalleryEvent } from '../../data/mockGallery';
 
 const ETIQUETAS_ESTADO: Record<EstadoGaleria, string> = {
@@ -33,23 +32,28 @@ function construirValorFormulario(evento: GalleryEvent): GalleryDetailsValue {
 
 export default function AdminGalleryEdit() {
   const { slug } = useParams();
-  const { getEventoBySlug, getCategoriasDeEvento, getFotosDeEvento, actualizarGaleria, cambiarEstado, slugDisponible } =
-    useAdminData();
+  const {
+    getEventoBySlug,
+    getCategoriasDeEvento,
+    getFotosDeEvento,
+    actualizarGaleria,
+    cambiarEstado,
+    recargarGaleria,
+    subirCover,
+    slugDisponible,
+  } = useAdminData();
 
   const evento = slug ? getEventoBySlug(slug) : undefined;
 
-  // Se calcula de forma síncrona en el primer render (evita el parpadeo de
-  // "valor nulo -> redirige" mientras un efecto lo llena después de montar).
-  const [valor, setValor] = useState<GalleryDetailsValue | null>(() =>
-    evento ? construirValorFormulario(evento) : null,
-  );
-  const [tagIds, setTagIds] = useState<string[]>(() => evento?.tagIds ?? []);
+  const [valor, setValor] = useState<GalleryDetailsValue | null>(null);
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [imagenDestacada, setImagenDestacada] = useState<File | null>(null);
-  const [videoDestacadoHabilitado, setVideoDestacadoHabilitado] = useState(() => !!evento?.portada.esVideo);
+  const [videoDestacadoHabilitado, setVideoDestacadoHabilitado] = useState(false);
   const [videoDestacado, setVideoDestacado] = useState<File | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [guardadoOk, setGuardadoOk] = useState(false);
-  const idSincronizado = useRef(evento?.id);
+  const [slugError, setSlugError] = useState<string | null>(null);
+  const idSincronizado = useRef<string | undefined>(evento?.id);
 
   useEffect(() => {
     if (!guardadoOk) return;
@@ -58,17 +62,33 @@ export default function AdminGalleryEdit() {
   }, [guardadoOk]);
 
   useEffect(() => {
-    // El componente de ruta no se remonta al cambiar de :slug -- solo
-    // reconstruimos el formulario cuando de verdad cambiamos de galería.
-    if (evento && evento.id !== idSincronizado.current) {
+    if (!evento) return;
+    if (evento.id !== idSincronizado.current) {
       idSincronizado.current = evento.id;
       setValor(construirValorFormulario(evento));
       setTagIds(evento.tagIds);
       setVideoDestacadoHabilitado(!!evento.portada.esVideo);
       setImagenDestacada(null);
       setVideoDestacado(null);
+      void recargarGaleria(evento.id);
     }
-  }, [evento]);
+  }, [evento, recargarGaleria]);
+
+  useEffect(() => {
+    if (!valor) return;
+    let cancelado = false;
+    const chequear = async () => {
+      setSlugError(null);
+      if (!valor.slug || !evento) return;
+      if (valor.slug === evento.slug) return;
+      const disponible = await slugDisponible(valor.slug, evento.id);
+      if (!cancelado) {
+        setSlugError(disponible ? null : 'Ese slug ya está en uso por otra galería.');
+      }
+    };
+    void chequear();
+    return () => { cancelado = true; };
+  }, [valor?.slug, evento, slugDisponible]);
 
   if (!evento || !valor) {
     return <Navigate to="/admin" replace />;
@@ -77,21 +97,17 @@ export default function AdminGalleryEdit() {
   const categorias = getCategoriasDeEvento(evento.id);
   const fotos = getFotosDeEvento(evento.id);
 
-  const slugError =
-    valor.slug !== evento.slug && !slugDisponible(valor.slug, evento.id)
-      ? 'Ese slug ya está en uso por otra galería.'
-      : null;
-
   const guardarCambios = async () => {
     if (slugError) return;
     setGuardando(true);
     try {
-      const portadaSiguiente = { ...evento.portada };
-      if (imagenDestacada) portadaSiguiente.imagenUrl = await archivoADataUrl(imagenDestacada);
-      if (videoDestacado) portadaSiguiente.videoUrl = await archivoADataUrl(videoDestacado);
-      portadaSiguiente.esVideo = videoDestacadoHabilitado && !!portadaSiguiente.videoUrl;
+      if (videoDestacadoHabilitado && videoDestacado) {
+        await subirCover(evento.id, videoDestacado);
+      } else if (imagenDestacada) {
+        await subirCover(evento.id, imagenDestacada);
+      }
 
-      actualizarGaleria(evento.id, {
+      await actualizarGaleria(evento.id, {
         nombreEvento: valor.nombreEvento,
         fechaEvento: valor.fechaEvento,
         lugar: valor.lugar,
@@ -101,11 +117,12 @@ export default function AdminGalleryEdit() {
         descargaPorLoteHabilitada: valor.descargaPorLoteHabilitada,
         fechaExpiracion: valor.fechaExpiracion || null,
         tagIds,
-        portada: portadaSiguiente,
+        portada: { ...evento.portada, esVideo: videoDestacadoHabilitado },
       });
       setImagenDestacada(null);
       setVideoDestacado(null);
       setGuardadoOk(true);
+      await recargarGaleria(evento.id);
     } finally {
       setGuardando(false);
     }

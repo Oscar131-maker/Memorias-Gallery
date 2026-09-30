@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Tag as TagIcon, Trash2 } from 'lucide-react';
 import './AdminCategoriesPage.css';
 import { useAdminData } from '../../context/AdminDataContext';
@@ -6,21 +6,33 @@ import { useAdminData } from '../../context/AdminDataContext';
 export default function AdminCategoriesPage() {
   const { tags, agregarTag, eliminarTag, contarGaleriasPorTag } = useAdminData();
   const [nombreNuevo, setNombreNuevo] = useState('');
+  const [usos, setUsos] = useState<Record<string, number>>({});
 
-  const alAgregar = (e: FormEvent) => {
+  useEffect(() => {
+    let cancelado = false;
+    Promise.all(tags.map(async (t) => ({ id: t.id, count: await contarGaleriasPorTag(t.id) }))).then((resultados) => {
+      if (cancelado) return;
+      const map: Record<string, number> = {};
+      resultados.forEach((r) => { map[r.id] = r.count; });
+      setUsos(map);
+    });
+    return () => { cancelado = true; };
+  }, [tags, contarGaleriasPorTag]);
+
+  const alAgregar = async (e: FormEvent) => {
     e.preventDefault();
     if (!nombreNuevo.trim()) return;
-    agregarTag(nombreNuevo.trim());
+    await agregarTag(nombreNuevo.trim());
     setNombreNuevo('');
   };
 
-  const eliminar = (tagId: string, nombre: string) => {
-    const usos = contarGaleriasPorTag(tagId);
+  const eliminar = async (tagId: string, nombre: string) => {
+    const count = usos[tagId] ?? 0;
     const mensaje =
-      usos > 0
-        ? `"${nombre}" se usa en ${usos} galería${usos === 1 ? '' : 's'}. ¿Eliminarla de todas formas?`
+      count > 0
+        ? `"${nombre}" se usa en ${count} galería${count === 1 ? '' : 's'}. ¿Eliminarla de todas formas?`
         : `¿Eliminar la categoría "${nombre}"?`;
-    if (window.confirm(mensaje)) eliminarTag(tagId);
+    if (window.confirm(mensaje)) await eliminarTag(tagId);
   };
 
   return (
@@ -62,7 +74,7 @@ export default function AdminCategoriesPage() {
           ) : (
             <ul className="categories-page__list">
               {tags.map((tag) => {
-                const usos = contarGaleriasPorTag(tag.id);
+                const count = usos[tag.id] ?? 0;
                 return (
                   <li key={tag.id} className="categories-page__row">
                     <span className="categories-page__icon">
@@ -70,7 +82,7 @@ export default function AdminCategoriesPage() {
                     </span>
                     <span className="categories-page__name">{tag.nombre}</span>
                     <span className="categories-page__usage">
-                      {usos} galería{usos === 1 ? '' : 's'}
+                      {count} galería{count === 1 ? '' : 's'}
                     </span>
                     <button
                       type="button"

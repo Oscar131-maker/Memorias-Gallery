@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import './AdminGalleryForm.css';
@@ -8,7 +8,6 @@ import FeaturedMediaCard from '../../components/admin/FeaturedMediaCard';
 import GalleryTagsCard from '../../components/admin/GalleryTagsCard';
 import { useAdminData } from '../../context/AdminDataContext';
 import { slugify } from '../../utils/slugify';
-import { archivoADataUrl, aspectoDeImagen } from '../../utils/archivo';
 
 const VALOR_INICIAL: GalleryDetailsValue = {
   nombreEvento: '',
@@ -23,11 +22,12 @@ const VALOR_INICIAL: GalleryDetailsValue = {
 
 export default function AdminGalleryForm() {
   const navigate = useNavigate();
-  const { crearGaleria, slugDisponible, actualizarGaleria, subirFotos } = useAdminData();
+  const { crearGaleria, slugDisponible, subirFotos, subirCover } = useAdminData();
   const [valor, setValor] = useState(VALOR_INICIAL);
   const [slugTocadoManualmente, setSlugTocadoManualmente] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [slugError, setSlugError] = useState<string | null>(null);
   const [archivos, setArchivos] = useState<ArchivoEnCola[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [imagenDestacada, setImagenDestacada] = useState<File | null>(null);
@@ -42,7 +42,19 @@ export default function AdminGalleryForm() {
     }
   };
 
-  const slugError = valor.slug && !slugDisponible(valor.slug) ? 'Ese slug ya está en uso por otra galería.' : null;
+  useEffect(() => {
+    let cancelado = false;
+    const chequear = async () => {
+      setSlugError(null);
+      if (!valor.slug) return;
+      const disponible = await slugDisponible(valor.slug);
+      if (!cancelado) {
+        setSlugError(disponible ? null : 'Ese slug ya está en uso por otra galería.');
+      }
+    };
+    chequear();
+    return () => { cancelado = true; };
+  }, [valor.slug, slugDisponible]);
 
   const crear = async (estadoInicial: 'borrador' | 'publicada') => {
     if (slugError || !valor.slug) {
@@ -51,58 +63,41 @@ export default function AdminGalleryForm() {
     }
     setGuardando(true);
     try {
-      const nuevo = crearGaleria({
+      const nuevo = await crearGaleria({
         ...valor,
         fechaExpiracion: valor.fechaExpiracion || null,
         tagIds,
         estadoInicial,
       });
 
-      // Sube de verdad el material seleccionado: cada archivo se convierte a
-      // Data URL para poder mostrarlo tal cual en la galería.
       if (archivos.length > 0) {
-        const preparados = await Promise.all(
-          archivos.map(async (archivo) => {
-            const url = await archivoADataUrl(archivo.file);
-            const aspecto = archivo.tipo === 'foto' ? await aspectoDeImagen(url) : 16 / 9;
-            return { url, tipo: archivo.tipo, aspecto };
-          }),
-        );
-        subirFotos(nuevo.id, null, preparados);
+        await subirFotos(nuevo.id, null, archivos.map((a) => a.file));
       }
 
-      if (imagenDestacada || videoDestacado) {
-        const [imagenUrl, videoUrl] = await Promise.all([
-          imagenDestacada ? archivoADataUrl(imagenDestacada) : Promise.resolve(undefined),
-          videoDestacado ? archivoADataUrl(videoDestacado) : Promise.resolve(undefined),
-        ]);
-        actualizarGaleria(nuevo.id, {
-          portada: {
-            ...nuevo.portada,
-            esVideo: videoDestacadoHabilitado && !!videoDestacado,
-            imagenUrl,
-            videoUrl,
-          },
-        });
+      if (videoDestacadoHabilitado && videoDestacado) {
+        await subirCover(nuevo.id, videoDestacado);
+      } else if (imagenDestacada) {
+        await subirCover(nuevo.id, imagenDestacada);
       }
 
       navigate(`/admin/galerias/${nuevo.slug}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear la galería.');
     } finally {
       setGuardando(false);
     }
   };
 
-  const alEnviar = (e: FormEvent) => {
-    e.preventDefault();
-    crear('publicada');
+  const publicar = async () => {
+    await crear('publicada');
   };
 
-  const guardarBorrador = () => {
-    crear('borrador');
+  const guardarBorrador = async () => {
+    await crear('borrador');
   };
 
   return (
-    <form onSubmit={alEnviar} className="gform">
+    <div className="gform">
       <header className="gform__header">
         <div className="gform__title-col">
           <Link to="/admin" className="gform__back">
@@ -118,7 +113,7 @@ export default function AdminGalleryForm() {
           <button type="button" className="admin-btn" onClick={guardarBorrador} disabled={guardando}>
             Guardar como borrador
           </button>
-          <button type="submit" className="admin-btn admin-btn--primary" disabled={guardando}>
+          <button type="button" className="admin-btn admin-btn--primary" onClick={publicar} disabled={guardando}>
             {guardando ? 'Guardando…' : 'Crear galería'}
           </button>
         </div>
@@ -157,6 +152,6 @@ export default function AdminGalleryForm() {
           <GalleryTagsCard seleccionadas={tagIds} onChange={setTagIds} />
         </div>
       </div>
-    </form>
+    </div>
   );
 }

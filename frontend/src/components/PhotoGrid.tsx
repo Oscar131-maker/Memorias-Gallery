@@ -3,13 +3,15 @@ import { Heart, Download, Share2, Play } from 'lucide-react';
 import type { Photo } from '../data/mockGallery';
 import PlaceholderPhoto from './PlaceholderPhoto';
 import { useFavorites } from '../context/FavoritesContext';
+import { descargarArchivo } from '../utils/descargar';
 
 interface PhotoGridProps {
   fotos: Photo[];
   onAbrir: (id: string) => void;
+  descargasHabilitadas?: boolean;
 }
 
-export default function PhotoGrid({ fotos, onAbrir }: PhotoGridProps) {
+export default function PhotoGrid({ fotos, onAbrir, descargasHabilitadas = true }: PhotoGridProps) {
   const { esFavorita, alternarFavorita } = useFavorites();
 
   if (fotos.length === 0) {
@@ -46,12 +48,12 @@ export default function PhotoGrid({ fotos, onAbrir }: PhotoGridProps) {
             )}
           </button>
 
-          <div className="photo-grid__overlay">
+          <div className="photo-grid__overlay" onClick={() => onAbrir(foto.id)}>
             <div className="photo-grid__overlay-top">
               <button
                 type="button"
                 className={`photo-grid__icon-btn ${esFavorita(foto.id) ? 'is-active' : ''}`}
-                onClick={() => alternarFavorita(foto.id)}
+                onClick={(e) => { e.stopPropagation(); alternarFavorita(foto.id); }}
                 aria-pressed={esFavorita(foto.id)}
                 aria-label={esFavorita(foto.id) ? 'Quitar de favoritas' : 'Marcar como favorita'}
               >
@@ -59,7 +61,14 @@ export default function PhotoGrid({ fotos, onAbrir }: PhotoGridProps) {
               </button>
             </div>
             <div className="photo-grid__overlay-bottom">
-              <button type="button" className="photo-grid__icon-btn" aria-label="Descargar este archivo">
+              <button
+                type="button"
+                className="photo-grid__icon-btn"
+                aria-label="Descargar este archivo"
+                disabled={!descargasHabilitadas || !foto.url}
+                title={!foto.url ? 'No hay archivo real para descargar' : undefined}
+                onClick={(e) => { e.stopPropagation(); if (foto.url) descargarArchivo(foto.url, `foto-${foto.id}`); }}
+              >
                 <Download size={14} />
               </button>
               <button type="button" className="photo-grid__icon-btn" aria-label="Compartir este archivo">

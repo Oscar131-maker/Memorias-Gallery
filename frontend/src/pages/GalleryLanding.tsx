@@ -1,27 +1,37 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import './GalleryLanding.css';
 import PlaceholderPhoto from '../components/PlaceholderPhoto';
-import { useAdminData } from '../context/AdminDataContext';
 import { desbloquearGaleria } from '../hooks/useGallerySession';
 import { formatFechaEvento } from '../utils/formatFecha';
+import { obtenerGaleriaPublica, desbloquearGaleria as desbloquearApi } from '../api/public';
+import type { GalleryEvent } from '../data/mockGallery';
 
 const MAX_INTENTOS = 5;
 
 export default function GalleryLanding() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { getEventoBySlug } = useAdminData();
-  const [password, setPassword] = useState('');
+  const [evento, setEvento] = useState<GalleryEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
   const [intentos, setIntentos] = useState(0);
   const [enviando, setEnviando] = useState(false);
 
-  const evento = slug ? getEventoBySlug(slug) : undefined;
+  useEffect(() => {
+    if (!slug) return;
+    let cancelado = false;
+    obtenerGaleriaPublica(slug)
+      .then((ev) => {
+        if (!cancelado) setEvento(ev);
+      })
+      .catch(() => {
+        if (!cancelado) setEvento(null);
+      });
+    return () => { cancelado = true; };
+  }, [slug]);
 
-  // La galería no existe, está en borrador o archivada -> 404 genérico, sin
-  // revelar si el slug existe o no (ver spec de seguridad).
-  if (!evento || evento.estado !== 'publicada') {
+  if (!slug || !evento) {
     return (
       <div className="landing landing--missing">
         <p className="eyebrow">404</p>
@@ -45,29 +55,27 @@ export default function GalleryLanding() {
 
   const bloqueado = intentos >= MAX_INTENTOS;
 
-  const alEnviar = (e: FormEvent) => {
+  const alEnviar = async (e: FormEvent) => {
     e.preventDefault();
     if (bloqueado) return;
     setEnviando(true);
     setError(null);
 
-    // Simula la validación server-side (bcrypt/argon2 + rate limit real en
-    // el backend). Aquí solo comparamos contra el mock para el prototipo.
-    setTimeout(() => {
-      if (password === evento.password) {
-        desbloquearGaleria(evento.slug);
-        navigate(`/${evento.slug}/galeria`);
-      } else {
-        const siguienteIntentos = intentos + 1;
-        setIntentos(siguienteIntentos);
-        setError(
-          siguienteIntentos >= MAX_INTENTOS
-            ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
-            : 'Contraseña incorrecta. Verifica e inténtalo de nuevo.',
-        );
-      }
+    try {
+      await desbloquearApi(slug, password);
+      desbloquearGaleria(slug, password);
+      navigate(`/${slug}/galeria`);
+    } catch (err) {
+      const siguienteIntentos = intentos + 1;
+      setIntentos(siguienteIntentos);
+      setError(
+        siguienteIntentos >= MAX_INTENTOS
+          ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+          : 'Contraseña incorrecta. Verifica e inténtalo de nuevo.',
+      );
+    } finally {
       setEnviando(false);
-    }, 450);
+    }
   };
 
   return (

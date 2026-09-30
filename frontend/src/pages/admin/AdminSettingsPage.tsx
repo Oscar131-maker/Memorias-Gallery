@@ -8,9 +8,9 @@ export default function AdminSettingsPage() {
   const [valor, setValor] = useState(settings);
   const [guardado, setGuardado] = useState(false);
 
-  const guardar = (e: FormEvent) => {
+  const guardar = async (e: FormEvent) => {
     e.preventDefault();
-    actualizarSettings(valor);
+    await actualizarSettings(valor);
     setGuardado(true);
     setTimeout(() => setGuardado(false), 2400);
   };

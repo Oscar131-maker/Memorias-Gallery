@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Heart, Download, Share2, ChevronDown } from 'lucide-react';
 import './GalleryView.css';
@@ -7,10 +7,12 @@ import PhotoGrid from '../components/PhotoGrid';
 import Lightbox from '../components/Lightbox';
 import PlaceholderPhoto from '../components/PlaceholderPhoto';
 import { FavoritesProvider, useFavorites } from '../context/FavoritesContext';
-import { useAdminData } from '../context/AdminDataContext';
 import type { GalleryEvent, Photo, TipoMedia } from '../data/mockGallery';
-import { galeriaDesbloqueada } from '../hooks/useGallerySession';
+import { galeriaDesbloqueada, obtenerPasswordGaleria } from '../hooks/useGallerySession';
 import { formatFechaEvento } from '../utils/formatFecha';
+import { descargarVarios } from '../utils/descargar';
+import { desbloquearGaleria as desbloquearApi } from '../api/public';
+import type { Category } from '../data/mockGallery';
 
 const FAVORITAS_ID = 'favoritas';
 const TODAS_ID = 'todas';
@@ -19,7 +21,7 @@ type FiltroTipo = 'todos' | TipoMedia;
 
 interface GalleryViewInnerProps {
   evento: GalleryEvent;
-  categorias: { id: string; nombre: string }[];
+  categorias: Category[];
   fotos: Photo[];
 }
 
@@ -28,6 +30,7 @@ function GalleryViewInner({ evento, categorias, fotos }: GalleryViewInnerProps) 
   const [tipoActivo, setTipoActivo] = useState<FiltroTipo>('todos');
   const [soloFavoritas, setSoloFavoritas] = useState(false);
   const [fotoAbiertaId, setFotoAbiertaId] = useState<string | null>(null);
+  const [descargandoTodo, setDescargandoTodo] = useState(false);
   const { esFavorita } = useFavorites();
 
   const fotosFiltradas = useMemo(() => {
@@ -59,6 +62,18 @@ function GalleryViewInner({ evento, categorias, fotos }: GalleryViewInnerProps) 
   const mensajeWhatsapp = encodeURIComponent(
     `Aquí está la galería de "${evento.nombreEvento}": mira tus fotos en gallery.memoriasfilms.com/${evento.slug}`,
   );
+
+  const descargarTodo = () => {
+    const descargables = fotosFiltradas.filter((f) => f.url);
+    if (descargables.length === 0 || descargandoTodo) return;
+    setDescargandoTodo(true);
+    descargarVarios(
+      descargables.map((f, i) => ({ url: f.url as string, nombreBase: `${evento.slug}-${i + 1}` })),
+      (completados, total) => {
+        if (completados === total) setDescargandoTodo(false);
+      },
+    );
+  };
 
   const compartir = () => {
     if (navigator.share) {
@@ -128,9 +143,14 @@ function GalleryViewInner({ evento, categorias, fotos }: GalleryViewInnerProps) 
             <Heart size={16} fill={soloFavoritas ? 'currentColor' : 'none'} />
           </button>
           {evento.descargaPorLoteHabilitada && (
-            <button type="button" className="gallery-topbar__download-all">
+            <button
+              type="button"
+              className="gallery-topbar__download-all"
+              onClick={descargarTodo}
+              disabled={descargandoTodo || fotosFiltradas.every((f) => !f.url)}
+            >
               <Download size={15} />
-              Descargar todo
+              {descargandoTodo ? 'Descargando…' : 'Descargar todo'}
             </button>
           )}
           <button type="button" className="gallery-topbar__icon-btn" aria-label="Compartir galería" onClick={compartir}>
@@ -144,7 +164,7 @@ function GalleryViewInner({ evento, categorias, fotos }: GalleryViewInnerProps) 
       </div>
 
       <div id={`panel-${categoriaActiva}`} role="tabpanel" aria-labelledby={`tab-${categoriaActiva}`}>
-        <PhotoGrid fotos={fotosFiltradas} onAbrir={setFotoAbiertaId} />
+        <PhotoGrid fotos={fotosFiltradas} onAbrir={setFotoAbiertaId} descargasHabilitadas={evento.descargasHabilitadas} />
       </div>
 
       <footer className="gallery__footer">
@@ -165,24 +185,39 @@ function GalleryViewInner({ evento, categorias, fotos }: GalleryViewInnerProps) 
 
 export default function GalleryView() {
   const { slug } = useParams();
-  const { getEventoBySlug, getCategoriasDeEvento, getFotosDeEvento } = useAdminData();
+  const [data, setData] = useState<{ evento: GalleryEvent; categorias: Category[]; fotos: Photo[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const evento = slug ? getEventoBySlug(slug) : undefined;
+  useEffect(() => {
+    if (!slug || !galeriaDesbloqueada(slug)) return;
+    const password = obtenerPasswordGaleria(slug);
+    if (!password) return;
+    let cancelado = false;
+    desbloquearApi(slug, password)
+      .then((res) => {
+        if (!cancelado) setData(res);
+      })
+      .catch((err) => {
+        if (!cancelado) setError(err instanceof Error ? err.message : 'Error');
+      });
+    return () => { cancelado = true; };
+  }, [slug]);
 
-  if (!evento || evento.estado !== 'publicada') {
+  if (!slug || !galeriaDesbloqueada(slug)) {
     return <Navigate to={`/${slug}`} replace />;
   }
 
-  if (!galeriaDesbloqueada(evento.slug)) {
-    return <Navigate to={`/${evento.slug}`} replace />;
+  if (error || !data) {
+    return (
+      <div className="landing landing--missing" style={{ padding: 'var(--space-6)' }}>
+        <p className="eyebrow">Cargando galería…</p>
+      </div>
+    );
   }
-
-  const categorias = getCategoriasDeEvento(evento.id);
-  const fotos = getFotosDeEvento(evento.id);
 
   return (
     <FavoritesProvider>
-      <GalleryViewInner evento={evento} categorias={categorias} fotos={fotos} />
+      <GalleryViewInner evento={data.evento} categorias={data.categorias} fotos={data.fotos} />
     </FavoritesProvider>
   );
 }

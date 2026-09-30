@@ -77,6 +77,21 @@ async def subir_fotos(
     return creadas
 
 
+@router.patch("/api/photos/{photo_id}/category")
+def asignar_categoria(
+    photo_id: str,
+    category_id: Optional[str] = Form(default=None),
+    db: Session = Depends(get_db),
+    _: str = Depends(get_current_admin),
+):
+    foto = db.get(Photo, photo_id)
+    if not foto:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Archivo no encontrado")
+    foto.category_id = category_id or None
+    db.commit()
+    return {"ok": True}
+
+
 @router.delete("/api/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def eliminar_foto(photo_id: str, db: Session = Depends(get_db), _: str = Depends(get_current_admin)):
     foto = db.get(Photo, photo_id)

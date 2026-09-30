@@ -87,6 +87,7 @@ class GalleryUpdate(BaseModel):
     estado: Optional[str] = None
     tag_ids: Optional[list[str]] = None
     portada_es_video: Optional[bool] = None
+    portada_url: Optional[str] = None
 
 
 class EstadoUpdate(BaseModel):

@@ -1,12 +1,17 @@
+import shutil
+from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.deps import get_current_admin, get_db
 from app.models import GalleryEvent, Tag
 from app.schemas import BulkDelete, EstadoUpdate, GalleryCreate, GalleryDetail, GalleryOut, GalleryUpdate
 from app.utils.slugify import slugify
+
+UPLOADS_ROOT = Path(settings.uploads_dir)
 
 router = APIRouter(prefix="/api/galleries", tags=["galleries"])
 
@@ -104,6 +109,36 @@ def cambiar_estado(
 ):
     evento = _get_or_404(db, gallery_id)
     evento.estado = payload.estado
+    db.commit()
+    db.refresh(evento)
+    return evento
+
+
+@router.post("/{gallery_id}/cover", response_model=GalleryOut)
+async def subir_cover(
+    gallery_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _: str = Depends(get_current_admin),
+):
+    """Sube/reemplaza la imagen o video de portada de una galería."""
+    evento = _get_or_404(db, gallery_id)
+    carpeta = UPLOADS_ROOT / gallery_id
+    carpeta.mkdir(parents=True, exist_ok=True)
+
+    # Limpia cover anterior si existe.
+    if evento.portada_url and evento.portada_url.startswith(f"/media/{gallery_id}/cover"):
+        vieja = UPLOADS_ROOT / gallery_id / Path(evento.portada_url).name
+        vieja.unlink(missing_ok=True)
+
+    extension = Path(file.filename or "").suffix or ".jpg"
+    nombre_final = f"cover{extension}"
+    destino = carpeta / nombre_final
+    with destino.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    evento.portada_url = f"/media/{gallery_id}/{nombre_final}"
+    evento.portada_es_video = file.content_type is not None and file.content_type.startswith("video/")
     db.commit()
     db.refresh(evento)
     return evento

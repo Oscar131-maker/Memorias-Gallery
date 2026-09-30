@@ -4,6 +4,7 @@ import './Lightbox.css';
 import type { Photo } from '../data/mockGallery';
 import PlaceholderPhoto from './PlaceholderPhoto';
 import { useFavorites } from '../context/FavoritesContext';
+import { descargarArchivo } from '../utils/descargar';
 
 interface LightboxProps {
   fotos: Photo[];
@@ -35,7 +36,8 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
   }, [avisoDescarga]);
 
   const descargar = () => {
-    if (!descargasHabilitadas) return;
+    if (!descargasHabilitadas || !foto.url) return;
+    descargarArchivo(foto.url, `foto-${foto.id}`);
     setAvisoDescarga(true);
   };
 
@@ -68,9 +70,9 @@ export default function Lightbox({ fotos, indiceInicial, descargasHabilitadas, o
               type="button"
               className="lightbox__icon-btn"
               onClick={descargar}
-              disabled={!descargasHabilitadas}
+              disabled={!descargasHabilitadas || !foto.url}
               aria-label="Descargar este archivo"
-              title={descargasHabilitadas ? 'Descargar' : 'Descargas deshabilitadas para esta galería'}
+              title={!foto.url ? 'No hay archivo real para descargar' : descargasHabilitadas ? 'Descargar' : 'Descargas deshabilitadas para esta galería'}
             >
               <Download size={16} />
             </button>
