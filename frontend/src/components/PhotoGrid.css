@@ -4,7 +4,8 @@
 
 .photo-grid {
   column-count: 2;
-  column-gap: var(--space-2);
+  column-gap: 12px;
+  width: 100%;
 }
 
 @media (min-width: 640px) {
@@ -19,14 +20,31 @@
   }
 }
 
+@media (min-width: 1440px) {
+  .photo-grid {
+    column-count: 5;
+  }
+}
+
+@media (min-width: 1920px) {
+  .photo-grid {
+    column-count: 6;
+  }
+}
+
 .photo-grid__tile {
   position: relative;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 12px;
   break-inside: avoid;
   border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--color-border);
-  border: var(--border-subtle);
+  box-shadow: 0 1px 3px rgba(28, 16, 36, 0.08);
+  transition: box-shadow 0.25s ease;
+}
+
+.photo-grid__tile:hover {
+  box-shadow: 0 8px 24px rgba(28, 16, 36, 0.18);
 }
 
 .photo-grid__open {
